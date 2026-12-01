@@ -1,3 +1,4 @@
+import 'package:arena_game/app/routes.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/models.dart';
@@ -9,15 +10,12 @@ import '../../utils/clase_visual.dart';
 ///
 /// Los datos ya llegan cargados en [jugador] (lo hace `pantalla_inicio.dart`).
 /// Diseño de referencia: Diseno_completo_Arena.pdf, pantalla «Inicio».
-///
-/// Pistas útiles:
-///   claseVisual(jugador.clase)  → 'caballero' | 'orco' | 'mago'
-///   nombreClase(jugador.clase)  → 'Mago'
-///   ArenaColors.deClase(clase)  → color del borde del avatar
-///   ArenaAssets.avatar(clase), ArenaAssets.personaje(clase), ArenaAssets.fondo, ArenaAssets.plataforma
-///   jugador.configurado == false → aún no tiene personaje (clase es null)
 class ContenidoInicio extends StatelessWidget {
-  const ContenidoInicio({super.key, required this.jugador, required this.alVolver});
+  const ContenidoInicio({
+    super.key,
+    required this.jugador,
+    required this.alVolver,
+  });
 
   final Jugador jugador;
 
@@ -25,46 +23,268 @@ class ContenidoInicio extends StatelessWidget {
   final VoidCallback alVolver;
 
   // TODO 6 (navegación): método que abre una ruta y, al volver, llama a alVolver():
-  //   Future<void> _ir(BuildContext context, String ruta) async {
-  //     await Navigator.pushNamed(context, ruta);
-  //     alVolver();
-  //   }
+  Future<void> _ir(BuildContext context, String ruta) async {
+    await Navigator.pushNamed(context, ruta);
+    alVolver();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // ignore: unused_local_variable
     final clase = claseVisual(jugador.clase);
+    final configurado = jugador.configurado;
 
-    // TODO 1: sustituye este ListView por el diseño completo. Un ListView con padding
-    //         ArenaMedidas.s16 y, en orden: tarjeta, escena, aviso y menú.
+    // TODO 1: ListView con padding ArenaMedidas.s16 y, en orden: tarjeta, escena, aviso y menú.
     return ListView(
       padding: const EdgeInsets.all(ArenaMedidas.s16),
       children: [
-        // TODO 2: TARJETA DEL JUGADOR (crea un widget propio, p. ej. _TarjetaJugador)
-        //   Container con color superficie, borde y esquinas redondeadas (ArenaMedidas.radioTarjeta).
-        //   Row: avatar circular con borde del color de la clase · nick (subtitulo) y
-        //   «Mago · 21V · 3D» · a la derecha los puntos (ArenaTextos.puntos) y «puntos».
-        //   Sin personaje: icono de persona y el texto «Sin personaje».
-        Text('Tarjeta del jugador: ${jugador.nick}', style: ArenaTextos.cuerpo),
+        // TODO 2: TARJETA DEL JUGADOR
+        _TarjetaJugador(jugador: jugador, clase: clase),
 
-        // TODO 3: ESCENA (widget propio, p. ej. _Escena)
-        //   ClipRRect + SizedBox(height: 220) + Stack: fondo (BoxFit.cover), plataforma y
-        //   personaje colocados con Align. Sin personaje: un icono de interrogación.
-        //   Usa errorBuilder en Image.asset por si falta alguna imagen.
+        // TODO 3: ESCENA
         const SizedBox(height: ArenaMedidas.s16),
-        Image.asset(ArenaAssets.emblema, height: 96),
+        _Escena(jugador: jugador, clase: clase),
 
-        // TODO 4: si !jugador.configurado, un texto centrado:
-        //   «Aún no tienes personaje. Créalo para poder combatir.»
+        // TODO 4: AVISO si !jugador.configurado
+        if (!configurado) ...[
+          const SizedBox(height: ArenaMedidas.s16),
+          Text(
+            'Aún no tienes personaje. Créalo para poder combatir.',
+            textAlign: TextAlign.center,
+            style: ArenaTextos.cuerpoSuave,
+          ),
+        ],
 
-        // TODO 5: MENÚ 2×2 (GridView.count con shrinkWrap y NeverScrollableScrollPhysics,
-        //   o Row/Column). Cuatro botones iguales (icono + texto), widget propio _Opcion:
-        //     Combatir      → Rutas.rival      (desactivado si !configurado)
-        //     Mi personaje  → Rutas.personaje  (resaltado en dorado si !configurado)
-        //     Ranking       → Rutas.ranking
-        //     Historial     → Rutas.historial
-        //   Cada botón navega con el método del TODO 6.
+        // TODO 5: MENÚ 2×2
+        const SizedBox(height: ArenaMedidas.s16),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: ArenaMedidas.s16,
+          crossAxisSpacing: ArenaMedidas.s16,
+          childAspectRatio: 1.5,
+          children: [
+            _Opcion(
+              icono: Icons.sports_kabaddi,
+              texto: 'Combatir',
+              onTap: configurado ? () => _ir(context, Routes.rival) : null,
+            ),
+            _Opcion(
+              icono: Icons.person,
+              texto: 'Mi personaje',
+              resaltado: !configurado,
+              onTap: () => _ir(context, Routes.personaje),
+            ),
+            _Opcion(
+              icono: Icons.emoji_events,
+              texto: 'Ranking',
+              onTap: () => _ir(context, Routes.ranking),
+            ),
+            _Opcion(
+              icono: Icons.history,
+              texto: 'Historial',
+              onTap: () => _ir(context, Routes.historial),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+class _TarjetaJugador extends StatelessWidget {
+  const _TarjetaJugador({
+    required this.jugador,
+    required this.clase,
+  });
+
+  final Jugador jugador;
+  final String clase;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorClase = ArenaColors.deClase(clase);
+
+    return Container(
+      padding: const EdgeInsets.all(ArenaMedidas.s16),
+      decoration: BoxDecoration(
+        color: ArenaColors.superficie,
+        borderRadius: BorderRadius.circular(ArenaMedidas.radioTarjeta),
+        border: Border.all(
+          color: jugador.configurado ? colorClase : ArenaColors.borde,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: colorClase, width: 2),
+            ),
+            child: ClipOval(
+              child: jugador.configurado
+                  ? Image.asset(
+                ArenaAssets.avatar(clase),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.person),
+              )
+                  : const Icon(Icons.person),
+            ),
+          ),
+          const SizedBox(width: ArenaMedidas.s16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  jugador.nick,
+                  style: ArenaTextos.subtitulo,
+                ),
+                const SizedBox(height: ArenaMedidas.s4),
+                Text(
+                  jugador.configurado
+                      ? '${nombreClase(jugador.clase)} · ${jugador.victorias}V · ${jugador.derrotas}D'
+                      : 'Sin personaje',
+                  style: ArenaTextos.cuerpoSuave,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: ArenaMedidas.s8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${jugador.puntos}',
+                style: ArenaTextos.puntos,
+              ),
+              Text(
+                'puntos',
+                style: ArenaTextos.cuerpoSuave,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Escena extends StatelessWidget {
+  const _Escena({
+    required this.jugador,
+    required this.clase,
+  });
+
+  final Jugador jugador;
+  final String clase;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(ArenaMedidas.radioTarjeta),
+      child: SizedBox(
+        height: 220,
+        width: double.infinity,
+        child: jugador.configurado
+            ? Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              ArenaAssets.fondo,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  Container(color: ArenaColors.superficie),
+            ),
+            Align(
+              alignment: const Alignment(0, 0.72),
+              child: Image.asset(
+                ArenaAssets.plataforma,
+                width: 210,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                const SizedBox(),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(0, 0.35),
+              child: Image.asset(
+                ArenaAssets.personaje(clase),
+                height: 150,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.person, size: 64),
+              ),
+            ),
+          ],
+        )
+            : Container(
+          color: ArenaColors.superficie,
+          child: const Center(
+            child: Icon(
+              Icons.question_mark,
+              size: 56,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Opcion extends StatelessWidget {
+  const _Opcion({
+    required this.icono,
+    required this.texto,
+    required this.onTap,
+    this.resaltado = false,
+  });
+
+  final IconData icono;
+  final String texto;
+  final VoidCallback? onTap;
+  final bool resaltado;
+
+  @override
+  Widget build(BuildContext context) {
+    final desactivado = onTap == null;
+    final colorFondo = resaltado
+        ? ArenaColors.dorado
+        : ArenaColors.superficie;
+    final colorContenido = desactivado
+        ? Colors.grey
+        : resaltado
+        ? ArenaColors.textoSobreDorado
+        : Colors.white;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(ArenaMedidas.radioTarjeta),
+      child: Container(
+        padding: const EdgeInsets.all(ArenaMedidas.s16),
+        decoration: BoxDecoration(
+          color: colorFondo,
+          borderRadius: BorderRadius.circular(ArenaMedidas.radioTarjeta),
+          border: Border.all(
+            color: resaltado ? ArenaColors.dorado : ArenaColors.borde,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icono, size: 32, color: colorContenido),
+            const SizedBox(height: ArenaMedidas.s8),
+            Text(
+              texto,
+              textAlign: TextAlign.center,
+              style: ArenaTextos.cuerpo.copyWith(color: colorContenido),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
